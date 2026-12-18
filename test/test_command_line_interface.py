@@ -384,6 +384,91 @@ class FileSystemCommands(unittest.TestCase):
         new = len(list(self.abook1.glob('*.vcf')))
         self.assertEqual(new, old + 1)
 
+    def test_new_format_defaults_to_yaml(self):
+        args, _conf = cli.parse_args(['new'])
+        self.assertEqual(args.format, 'yaml')
+        args, _conf = cli.parse_args(['new', '--format=vcard'])
+        self.assertEqual(args.format, 'vcard')
+        with mock.patch('sys.stderr'):
+            with self.assertRaises(SystemExit):
+                cli.parse_args(['new', '--format=json'])
+
+    def test_new_contact_from_vcard_file(self):
+        with tempfile.NamedTemporaryFile(
+                'w', suffix='.vcf', delete=False) as tmp:
+            tmp.write('BEGIN:VCARD\nVERSION:4.0\nFN:Jane Doe\n'
+                      'UID:jane-uid\nEMAIL:jane@example.com\nEND:VCARD\n')
+            filename = tmp.name
+        try:
+            stdout = run_main('new', '--format=vcard', '-a', 'abook2',
+                              '-i', filename)
+        finally:
+            pathlib.Path(filename).unlink()
+        self.assertIn('Creation successful', stdout.getvalue())
+        imported = self.abook2 / 'jane-uid.vcf'
+        self.assertTrue(imported.exists())
+        text = imported.read_text()
+        self.assertIn('FN:Jane Doe', text)
+        self.assertIn('jane@example.com', text)
+
+    def test_new_contacts_from_vcard_stdin(self):
+        data = ('BEGIN:VCARD\nVERSION:3.0\nFN:First\nUID:first-uid\n'
+                'END:VCARD\n'
+                'BEGIN:VCARD\nVERSION:3.0\nFN:Second\nUID:second-uid\n'
+                'END:VCARD\n')
+        with mock.patch('sys.stdin.isatty', return_value=False):
+            with mock.patch('sys.stdin.read', return_value=data):
+                with mock.patch('sys.stdout'):
+                    ret = khard.main(['new', '--format=vcard',
+                                      '-a', 'abook2'])
+        self.assertIsNone(ret)
+        self.assertTrue((self.abook2 / 'first-uid.vcf').exists())
+        self.assertTrue((self.abook2 / 'second-uid.vcf').exists())
+
+    def test_new_vcard_with_existing_uid_imports_nothing(self):
+        # abook1 already holds a contact with UID testuid1, in a file
+        # that is not named after the UID
+        data = ('BEGIN:VCARD\nVERSION:4.0\nFN:Copy\nUID:testuid1\n'
+                'END:VCARD\n'
+                'BEGIN:VCARD\nVERSION:4.0\nFN:Other\nUID:other-uid\n'
+                'END:VCARD\n')
+        with mock.patch('sys.stdin.isatty', return_value=False):
+            with mock.patch('sys.stdin.read', return_value=data):
+                with mock.patch('sys.stdout'):
+                    ret = khard.main(['new', '--format=vcard',
+                                      '-a', 'abook1'])
+        self.assertIn('already exists', ret)
+        self.assertFalse((self.abook1 / 'testuid1.vcf').exists())
+        self.assertFalse((self.abook1 / 'other-uid.vcf').exists())
+
+    def test_new_vcard_without_input_opens_vcard_editor(self):
+        editor = mock.Mock()
+
+        def edit(parse, template):
+            self.assertTrue(template.startswith('BEGIN:VCARD\n'))
+            return parse(template.replace('FN:\n', 'FN:Edited Name\n'))
+
+        editor.edit_templates = mock.Mock(side_effect=edit)
+        with mock.patch('sys.stdin.isatty', return_value=True):
+            with mock.patch('khard.khard.interactive.Editor',
+                            mock.Mock(return_value=editor)):
+                with mock.patch('sys.stdout'):
+                    ret = khard.main(['new', '--format=vcard',
+                                      '-a', 'abook2'])
+        self.assertIsNone(ret)
+        results = list(self.abook2.glob('*.vcf'))
+        self.assertEqual(len(results), 1)
+        self.assertIn('FN:Edited Name', results[0].read_text())
+
+    def test_new_vcard_with_invalid_input_creates_nothing(self):
+        with mock.patch('sys.stdin.isatty', return_value=False):
+            with mock.patch('sys.stdin.read', return_value='no vcard\n'):
+                with mock.patch('sys.stdout'):
+                    ret = khard.main(['new', '--format=vcard',
+                                      '-a', 'abook2'])
+        self.assertIn('Could not parse vcard input', ret)
+        self.assertEqual(list(self.abook2.glob('*.vcf')), [])
+
 
 class ShowCommands(unittest.TestCase):
 
