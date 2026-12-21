@@ -40,7 +40,7 @@ class TestParseArgs(unittest.TestCase):
     foo = query.TermQuery("foo")
     bar = query.TermQuery("bar")
     baz = query.TermQuery("baz")
-    uid = query.FieldQuery("uid", "foo")
+    uid = query.UidQuery("foo")
 
     def test_normal_search_terms_create_term_queries(self):
         expected = self.foo
