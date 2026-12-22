@@ -172,6 +172,23 @@ class ListingCommands(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "Found no contacts\n")
         self.assertEqual(ret, 1)
 
+    def test_uid_search_matches_prefix(self):
+        stdout = run_main('list', 'uid:testuid1')
+        text = [line.strip() for line in stdout.getvalue().splitlines()]
+        expected = [
+            "Address book: foo",
+            "Index    Name              Phone                "
+            "Email                     Uid",
+            "1        second contact    voice: 0123456789    "
+            "home: user@example.com    testuid1"]
+        self.assertListEqual(text, expected)
+
+    def test_uid_search_does_not_match_substring(self):
+        with mock_stream() as stdout:
+            ret = khard.main(['list', 'uid:uid1'])
+        self.assertEqual(stdout.getvalue(), "Found no contacts\n")
+        self.assertEqual(ret, 1)
+
     def test_display_post_address(self):
         with TmpConfig(["post.vcf"]):
             stdout = run_main('postaddress')
