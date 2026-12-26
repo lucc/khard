@@ -8,6 +8,7 @@ import unittest
 from io import StringIO
 from unittest import mock
 
+import vobject
 from ruamel.yaml import YAML
 
 import khard.helpers
@@ -40,6 +41,30 @@ def parse_yaml(yaml: str = "") -> Contact:
 
 
 class EmptyFieldsAndSpaces(unittest.TestCase):
+    def test_formatted_name_only_round_trip(self):
+        for version in ("3.0", "4.0"):
+            with self.subTest(version=version):
+                card = Contact.from_yaml(
+                    address_book=mock.Mock(path="foo-path"),
+                    yaml=(
+                        "Formatted name: Accounts desk\n"
+                        "Email:\n  work: desk@example.org\n"
+                    ),
+                    supported_private_objects=[],
+                    version=version,
+                    localize_dates=False,
+                )
+                self.assertEqual(card.formatted_name, "Accounts desk")
+                self.assertFalse(card.first_name)
+                self.assertFalse(card.last_name)
+                saved = vobject.readOne(card.vcard.serialize())
+                self.assertEqual(saved.fn.value, "Accounts desk")
+                self.assertEqual(saved.email.value, "desk@example.org")
+
+    def test_formatted_name_only_rejects_blank(self):
+        with self.assertRaises(ValueError):
+            parse_yaml('Formatted name: "  "')
+
     def test_empty_birthday_in_yaml_input(self):
         empty_birthday = "First name: foo\nBirthday:"
         with mock.patch("khard.contacts.logger"):
