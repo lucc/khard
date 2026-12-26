@@ -4,6 +4,8 @@
 
 import base64
 import datetime
+import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -31,6 +33,18 @@ class ContactFormatDateObject(unittest.TestCase):
         d = datetime.datetime(1900, 2, 13)
         actual = Contact._format_date_object(d, False)
         self.assertEqual(actual, "--02-13")
+
+
+class ByteOrderMark(unittest.TestCase):
+    def test_vcard_file_with_utf8_bom_can_be_loaded(self):
+        data = ("\ufeffBEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jo;;;\r\n"
+                "FN:Jo Doe\r\nEND:VCARD\r\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "bom.vcf")
+            with open(path, "w", encoding="utf-8", newline="") as file:
+                file.write(data)
+            card = Contact.from_file(None, path)
+        self.assertEqual(card.formatted_name, "Jo Doe")
 
 
 class AltIds(unittest.TestCase):
