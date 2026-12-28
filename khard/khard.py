@@ -1,6 +1,7 @@
 """Main application logic of khard including command line handling"""
 
 import datetime
+import errno
 import locale
 import logging
 import operator
@@ -12,6 +13,7 @@ from collections.abc import Callable, Iterable
 from email import message_from_string
 from email.headerregistry import Address, AddressHeader, Group
 from email.policy import SMTP as SMTP_POLICY
+from functools import cmp_to_key
 from typing import Any, cast
 
 from . import cli, helpers
@@ -306,9 +308,18 @@ def sort_contacts(contacts: Iterable[Contact], reverse: bool = False,
     else:
         raise ValueError('sort must be "first_name", "last_name" or '
                          '"formatted_name" not {}.'.format(sort))
-    return sorted(contacts, reverse=reverse,
-                  key=lambda x: [locale.strxfrm(key(x).lower())
-                                 for key in keys])
+    contacts_list = list(contacts)
+    try:
+        return sorted(contacts_list, reverse=reverse,
+                      key=lambda x: [locale.strxfrm(key(x).lower())
+                                     for key in keys])
+    except OSError as error:
+        if error.errno != errno.EINVAL:
+            raise
+    # Some libc locales reject strxfrm for non-ASCII text but support strcoll.
+    compare = cmp_to_key(locale.strcoll)
+    return sorted(contacts_list, reverse=reverse,
+                  key=lambda x: [compare(key(x).lower()) for key in keys])
 
 
 def prepare_search_queries(args: Namespace) -> dict[str, Query]:

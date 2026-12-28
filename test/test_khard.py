@@ -1,5 +1,6 @@
 """Unittests for the khard module"""
 
+import errno
 import itertools
 import locale
 import unittest
@@ -231,6 +232,12 @@ class TestSortContacts(unittest.TestCase):
         korean_j = load_contact("korean-j.vcf")
         with mock_locale(locale.LC_COLLATE, "korean"):
             self._test(korean_j, korean_c)
+
+    @mock.patch("locale.strxfrm", side_effect=OSError(errno.EINVAL, "Invalid argument"))
+    def test_sorts_when_locale_transform_is_unavailable(self, _transform):
+        with mock_locale(locale.LC_COLLATE, "C"):
+            self._test(self.nickname, self.no_nickname)
+            self._test(self.no_nickname, self.nickname, reverse=True)
 
     def test_can_sort_by_last_name(self):
         self._test(self.no_nickname, self.nickname, sort="last_name")
