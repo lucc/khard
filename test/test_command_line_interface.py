@@ -426,6 +426,13 @@ class ShowCommands(unittest.TestCase):
                 output = outfile.read()
         self.assertEqual(stdout, output)
 
+    def test_show_prints_the_kind_once(self):
+        for vcard, kind in (("individual.vcf", "individual"),
+                            ("org.vcf", "org")):
+            with self.subTest(kind=kind), TmpConfig([vcard]):
+                lines = run_main("show").getvalue().splitlines()
+                self.assertEqual(lines.count(f"Kind: {kind}"), 1)
+
 
 class EditCommands(unittest.TestCase):
 
