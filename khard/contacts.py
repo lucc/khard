@@ -1073,7 +1073,12 @@ class YAMLEditable(VCardWrapper):
 
         # check for available data
         # at least enter name or organisation
-        if not (contact_data.get("First name") or contact_data.get("Last name")
+        formatted_name = contact_data.get("Formatted name")
+        has_formatted_name = (isinstance(formatted_name, str)
+                              and formatted_name.strip())
+        if not (has_formatted_name
+                or contact_data.get("First name")
+                or contact_data.get("Last name")
                 or contact_data.get("Organisation")):
             raise ValueError("You must either enter a name or an organisation")
         return contact_data
