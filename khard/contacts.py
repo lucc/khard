@@ -1587,10 +1587,6 @@ class Contact(YAMLEditable):
         if verbose:
             strings.append("Address book: {}".format(self.address_book))
 
-        # kind
-        if self.kind is not None:
-            strings.append("Kind: {}".format(self.kind))
-
         # person related information
         if (self.birthday is not None or self.anniversary is not None
                 or self.nicknames or self.roles or self.titles):
