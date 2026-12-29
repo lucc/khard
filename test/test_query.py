@@ -168,6 +168,12 @@ class TestFieldQuery(unittest.TestCase):
         query = FieldQuery("birthday", "2018-01-20")
         self.assertTrue(query.match(vcard))
 
+    def test_match_birthday_with_invalid_date_does_not_raise(self):
+        vcard = load_contact("contact1.vcf")
+        for term in ("january", "2018", "2018-13-40"):
+            query = FieldQuery("birthday", term)
+            self.assertFalse(query.match(vcard))
+
     def test_fail_match_in_other_field(self):
         vcard = load_contact("contact1.vcf")
         query = FieldQuery("formatted_name", "user@example.com")
