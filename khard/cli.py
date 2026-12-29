@@ -261,6 +261,10 @@ def create_parsers() -> tuple[argparse.ArgumentParser,
         description="create a new contact",
         help="create a new contact")
     new_parser.add_argument(
+        "--format", choices=("yaml", "vcard"), default="yaml",
+        help="specify the format of the input file, use vcard to import "
+        "a .vcf file (default: yaml)")
+    new_parser.add_argument(
         "--vcard-version", choices=("3.0", "4.0"), dest='preferred_version',
         help="Select preferred vcard version for new contact")
     add_email_parser = subparsers.add_parser(

@@ -1536,6 +1536,90 @@ class Contact(YAMLEditable):
         return contact
 
     @classmethod
+    def from_vcards(cls, address_book: "address_book.VdirAddressBook",
+                    data: str,
+                    supported_private_objects: list[str] | None = None,
+                    version: str | None = None, localize_dates: bool = False
+                    ) -> list["Contact"]:
+        """Create new contacts from vCard formatted user input.
+
+        This is used to import a .vcf file, which may contain one or
+        several vCards.  An existing UID is kept and also used as the file
+        name, a missing UID is generated.  The version is only used for
+        vCards that do not carry a version of their own, an imported vCard
+        is never converted to another version.
+
+        :param address_book: the address book the contacts will belong to
+        :param data: one or several vCards as a single string
+        :param supported_private_objects: the list of private property
+            names that will be represented in the contacts
+        :param version: the vCard version to use for unversioned vCards
+        :param localize_dates: should the formatted output of anniversary
+            and birthday be localized
+        :returns: the imported contacts, in the order of the input
+        :raises ValueError: if the input does not contain valid vCards
+        """
+        if not data.strip():
+            raise ValueError("Found no contact information")
+        try:
+            components = list(vobject.readComponents(data))
+        except (ValueError, vobject.base.ParseError):
+            # if creation fails, try to repair some vcard attributes,
+            # mirroring the behaviour of from_file()
+            try:
+                components = list(vobject.readComponents(
+                    cls._filter_invalid_tags(data)))
+            except (ValueError, vobject.base.ParseError) as err:
+                raise ValueError(
+                    f"Could not parse vcard input: {err}") from err
+        if not components:
+            raise ValueError("Found no contact information")
+
+        contacts = []
+        filenames = set()
+        for component in components:
+            if component.name != "VCARD":
+                raise ValueError(
+                    "Input is not a vcard but a {} component".format(
+                        component.name.lower()))
+            contact = cls(component, address_book, "",
+                          supported_private_objects, version, localize_dates)
+            if not (contact.get_first("fn") or contact._get_first_names()
+                    or contact._get_last_names()
+                    or contact.organisations):
+                raise ValueError(
+                    "You must either enter a name or an organisation")
+            # Make sure the FN field exists, it is filled in from the N
+            # field or stays empty for organisation only contacts.
+            if not contact.formatted_name and contact.organisations:
+                first_org = contact.organisations[0]
+                if isinstance(first_org, dict):
+                    first_org = list(first_org.values())[0]
+                contact.formatted_name = list_to_string(first_org, ", ")
+            uid = contact.uid or helpers.get_random_uid()
+            if uid != contact.uid:
+                contact.uid = uid
+            # The UID becomes the file name, so it must not be able to
+            # escape the address book directory.
+            if uid in (".", "..") or "/" in uid or "\\" in uid \
+                    or "\0" in uid:
+                raise ValueError(
+                    f"UID {uid!r} cannot be used as a file name")
+            contact.filename = os.path.join(address_book.path,
+                                            uid + ".vcf")
+            if contact.filename in filenames:
+                raise ValueError(f"Duplicate UID {uid} in vcard input")
+            filenames.add(contact.filename)
+            try:
+                # Validate now so that a broken card later in the input
+                # does not leave a half imported file behind.
+                contact.vcard.serialize()
+            except (ValueError, vobject.base.ValidateError) as err:
+                raise ValueError(f"Vcard is not valid: {err}") from err
+            contacts.append(contact)
+        return contacts
+
+    @classmethod
     def clone_with_yaml_update(cls, contact: "Contact", yaml: str,
                                localize_dates: bool = False
                                ) -> "Contact":

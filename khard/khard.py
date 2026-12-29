@@ -45,20 +45,44 @@ def version_check(contact: Contact, description: str) -> bool:
     return True
 
 
-def create_new_contact(address_book: VdirAddressBook) -> None:
+def create_new_contact(address_book: VdirAddressBook,
+                       input_format: str = "yaml") -> None:
     editor = interactive.Editor(config.editor, config.merge_editor)
-    # create temp file
-    template = "# create new contact\n# Address book: {}\n# Vcard version: " \
-        "{}\n# if you want to cancel, exit without saving\n\n{}".format(
-            address_book, config.preferred_vcard_version,
-            helpers.get_new_contact_template(config.private_objects))
-    new_contact = editor.edit_templates(lambda t: Contact.from_yaml(
-        address_book, t, config.private_objects,
-        config.preferred_vcard_version, config.localize_dates), template)
+    if input_format == "vcard":
+        # create temp file with an empty vcard skeleton, comments are not
+        # part of the vcard format so the address book is not mentioned
+        template = "BEGIN:VCARD\nVERSION:{}\nFN:\nN:;;;;\nEND:VCARD\n".format(
+            config.preferred_vcard_version)
+
+        def parse_vcard(text: str) -> Contact:
+            contacts = Contact.from_vcards(
+                address_book, text, config.private_objects,
+                config.preferred_vcard_version, config.localize_dates)
+            if len(contacts) != 1:
+                raise ValueError(
+                    "Please enter a single vcard in the editor, use an "
+                    "input file to import several contacts at once")
+            return contacts[0]
+
+        new_contact = editor.edit_templates(parse_vcard, template)
+    else:
+        # create temp file
+        template = "# create new contact\n# Address book: {}\n# Vcard " \
+            "version: {}\n# if you want to cancel, exit without saving" \
+            "\n\n{}".format(
+                address_book, config.preferred_vcard_version,
+                helpers.get_new_contact_template(config.private_objects))
+        new_contact = editor.edit_templates(lambda t: Contact.from_yaml(
+            address_book, t, config.private_objects,
+            config.preferred_vcard_version, config.localize_dates), template)
 
     # create contact object from temp file
     if new_contact is None:
         print("Canceled")
+    elif os.path.exists(new_contact.filename) or new_contact.uid in {
+            contact.uid for contact in address_book.search(AnyQuery())}:
+        print("Contact with UID {} already exists in address book {}"
+              .format(new_contact.uid, address_book))
     else:
         new_contact.write_to_file()
         print("Creation successful\n\n{}".format(new_contact.pretty()))
@@ -366,15 +390,18 @@ def generate_contact_list(args: Namespace) -> list[Contact]:
     return get_contact_list(args.addressbook, args.search_terms)
 
 
-def new_subcommand(abooks: AddressBookCollection, data: str, open_editor: bool
-                   ) -> ExitStatus:
+def new_subcommand(abooks: AddressBookCollection, data: str, open_editor: bool,
+                   input_format: str = "yaml") -> ExitStatus:
     """Create a new contact.
 
     :param abooks: a list of address books that were selected on the command
         line
-    :param data: the data for the new contact as a yaml formatted string
+    :param data: the data for the new contact, formatted according to
+        input_format
     :param open_editor: whether to open the new contact in the editor after
         creation
+    :param input_format: the format of data, either "yaml" for a single
+        contact template or "vcard" to import one or several vCards
     :raises Canceled: when the user canceled a selection
     """
     # ask for address book, in which to create the new contact
@@ -384,21 +411,43 @@ def new_subcommand(abooks: AddressBookCollection, data: str, open_editor: bool
         return "address book list is empty"
     # if there is some data in stdin/the input file
     if data:
-        # create new contact from stdin/the input file
+        # create new contact(s) from stdin/the input file, parse all of
+        # them first so invalid input does not create anything
         try:
-            new_contact = Contact.from_yaml(
-                abook, data, config.private_objects,
-                config.preferred_vcard_version, config.localize_dates)
+            if input_format == "vcard":
+                new_contacts = Contact.from_vcards(
+                    abook, data, config.private_objects,
+                    config.preferred_vcard_version, config.localize_dates)
+            else:
+                new_contacts = [Contact.from_yaml(
+                    abook, data, config.private_objects,
+                    config.preferred_vcard_version, config.localize_dates)]
         except ValueError as err:
             return str(err)
-        else:
+        # An imported UID must not clash with a contact that is already
+        # in the address book, its file might have a different name.
+        existing_uids = set()
+        if input_format == "vcard":
+            existing_uids = {contact.uid
+                             for contact in abook.search(AnyQuery())}
+        for new_contact in new_contacts:
+            if new_contact.uid in existing_uids:
+                return "Contact with UID {} already exists in address " \
+                    "book {}".format(new_contact.uid, abook)
+            if os.path.exists(new_contact.filename):
+                return "Contact already exists: {}".format(
+                    new_contact.filename)
+        for new_contact in new_contacts:
             new_contact.write_to_file()
         if open_editor:
-            modify_existing_contact(new_contact)
+            for new_contact in new_contacts:
+                modify_existing_contact(new_contact)
         else:
-            print("Creation successful\n\n{}".format(new_contact.pretty()))
+            for new_contact in new_contacts:
+                print("Creation successful\n\n{}".format(
+                    new_contact.pretty()))
     else:
-        create_new_contact(abook)
+        create_new_contact(abook, input_format)
 
 
 def add_email_to_contact(name: str, email_address: str,
@@ -1177,7 +1226,7 @@ def main(argv: list[str] = sys.argv[1:]) -> ExitStatus:
         try:
             if args.action == "new":
                 return new_subcommand(args.addressbook, input_from_stdin_or_file,
-                                      args.open_editor)
+                                      args.open_editor, args.format)
             elif args.action == "add-email":
                 return add_email_subcommand(input_from_stdin_or_file,
                                      args.addressbook, args.headers,

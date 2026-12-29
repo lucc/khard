@@ -9,6 +9,8 @@ from unittest import mock
 
 from khard.contacts import Contact, multi_property_key
 
+from .helpers import TmpAbook
+
 
 class ContactFormatDateObject(unittest.TestCase):
     def test_format_date_object_will_not_touch_strings(self):
@@ -80,3 +82,76 @@ class MultiPropertyKey(unittest.TestCase):
         my_list = ["a", {"c": "d"}, "e", {"f": "g"}]
         my_list.sort(key=multi_property_key)  # type: ignore[arg-type]
         self.assertEqual(my_list, ["a", "e", {"c": "d"}, {"f": "g"}])
+
+
+class FromVcards(unittest.TestCase):
+    """Tests for importing contacts from vcard formatted input."""
+
+    def test_single_vcard_keeps_uid_and_version(self):
+        with TmpAbook([]) as abook:
+            contacts = Contact.from_vcards(abook, """BEGIN:VCARD
+VERSION:4.0
+FN:Jane Doe
+N:Doe;Jane;;;
+UID:jane-uid
+EMAIL;TYPE=home:jane@example.com
+END:VCARD
+""", version="3.0")
+        self.assertEqual(len(contacts), 1)
+        contact = contacts[0]
+        self.assertEqual(contact.formatted_name, "Jane Doe")
+        self.assertEqual(contact.uid, "jane-uid")
+        # the imported version wins over the preferred version
+        self.assertEqual(contact.version, "4.0")
+        self.assertEqual(contact.emails, {"home": ["jane@example.com"]})
+        self.assertTrue(contact.filename.endswith("/jane-uid.vcf"))
+
+    def test_several_vcards_and_missing_uid_and_version(self):
+        with TmpAbook([]) as abook:
+            contacts = Contact.from_vcards(abook, """BEGIN:VCARD
+FN:First Contact
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Second Contact
+UID:second-uid
+END:VCARD
+""", version="4.0")
+        self.assertEqual([c.formatted_name for c in contacts],
+                         ["First Contact", "Second Contact"])
+        # a missing UID is generated and used as the file name, a missing
+        # version falls back to the preferred version
+        self.assertTrue(contacts[0].uid)
+        self.assertTrue(
+            contacts[0].filename.endswith("/" + contacts[0].uid + ".vcf"))
+        self.assertEqual(contacts[0].version, "4.0")
+        self.assertEqual(contacts[1].version, "3.0")
+
+    def test_organisation_only_vcard_gets_formatted_name(self):
+        with TmpAbook([]) as abook:
+            contacts = Contact.from_vcards(abook, """BEGIN:VCARD
+VERSION:3.0
+ORG:ACME Inc.
+END:VCARD
+""")
+        self.assertEqual(contacts[0].formatted_name, "ACME Inc.")
+
+    def test_invalid_input_is_rejected(self):
+        cases = [
+            "",
+            "   \n",
+            "this is not a vcard\n",
+            "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n",
+            # neither a name nor an organisation
+            "BEGIN:VCARD\nVERSION:4.0\nEMAIL:a@example.com\nEND:VCARD\n",
+            # the UID must not escape the address book directory
+            "BEGIN:VCARD\nVERSION:4.0\nFN:Evil\nUID:../evil\nEND:VCARD\n",
+            # duplicate UID inside one import
+            "BEGIN:VCARD\nVERSION:4.0\nFN:One\nUID:same\nEND:VCARD\n"
+            "BEGIN:VCARD\nVERSION:4.0\nFN:Two\nUID:same\nEND:VCARD\n",
+        ]
+        with TmpAbook([]) as abook:
+            for data in cases:
+                with self.subTest(data=data):
+                    with self.assertRaises(ValueError):
+                        Contact.from_vcards(abook, data)

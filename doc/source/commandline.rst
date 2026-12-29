@@ -130,6 +130,19 @@ or create from input template file:
 
    khard new -i contact.yaml
 
+Instead of a yaml template you can also import a vCard file, for example one
+exported by another address book application.  Use the ``--format`` option for
+that, the input file may contain one or several contacts:
+
+.. code-block:: shell
+
+   khard new --format=vcard -i contact.vcf
+   cat contact.vcf | khard new --format=vcard
+
+The default format is ``yaml``.  An imported contact keeps its UID (and its
+vCard version), a missing UID is generated.  If a contact with the same UID
+already exists in the address book nothing is imported.
+
 You may get an empty contact template with the following command:
 
 .. code-block:: shell
