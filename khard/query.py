@@ -150,7 +150,10 @@ class FieldQuery(TermQuery):
             return False
         if isinstance(value, datetime):
             # currently we only support ISO dates
-            return value == datetime.strptime(self._term, "%Y-%m-%d")
+            try:
+                return value == datetime.strptime(self._term, "%Y-%m-%d")
+            except ValueError:
+                return False
         # this should actually be a type error
         return False
 
