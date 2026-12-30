@@ -223,6 +223,14 @@ config file:
   compinit
 
 
+Fish
+----
+
+The file ``misc/fish/khard.fish`` contains a khard cli completion for the fish
+shell.  Install by copying it to a directory where fish searches for
+completions, for example ``~/.config/fish/completions``.
+
+
 sdiff
 -----
 
