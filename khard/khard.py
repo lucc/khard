@@ -921,6 +921,25 @@ def list_subcommand(vcard_list: list[Contact], parsable: bool,
         list_contacts(vcard_list, fields, parsable)
 
 
+def edit_file_subcommand(filename: str, data: str, open_editor: bool) -> ExitStatus:
+    """Select a managed contact by filename without interpreting a query."""
+    path = os.path.realpath(os.path.expanduser(filename))
+    for book in config.abooks:
+        if not isinstance(book, VdirAddressBook):
+            continue
+        if os.path.realpath(book.path) != os.path.dirname(path):
+            continue
+        try:
+            book.load()
+        except AddressBookParseError as err:
+            return str(err)
+        for contact in book.contacts.values():
+            if (os.path.basename(contact.filename) == os.path.basename(path)
+                    and os.path.realpath(contact.filename) == path):
+                return modify_subcommand(contact, data, open_editor, False)
+    return f"No contact in a configured address book matches {filename}"
+
+
 def modify_subcommand(selected_vcard: Contact,
                       input_from_stdin_or_file: str, open_editor: bool,
                       source: bool = False) -> ExitStatus:
@@ -1175,6 +1194,9 @@ def main(argv: list[str] = sys.argv[1:]) -> ExitStatus:
     else:
         # these commands require user interaction
         try:
+            if args.action == "edit-file":
+                return edit_file_subcommand(args.filename, input_from_stdin_or_file,
+                                            args.open_editor)
             if args.action == "new":
                 return new_subcommand(args.addressbook, input_from_stdin_or_file,
                                       args.open_editor)

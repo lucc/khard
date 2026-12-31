@@ -2,6 +2,7 @@
 
 import itertools
 import locale
+import os
 import unittest
 from argparse import Namespace
 from email.headerregistry import Address
@@ -12,6 +13,38 @@ from khard.contacts import Contact
 from khard.khard import find_email_addresses
 
 from .helpers import TestContact, TmpAbook, load_contact, mock_locale
+
+
+class TestEditFile(unittest.TestCase):
+    def run_edit(self, book, filename):
+        config_path = os.path.join(book.path, "khard.conf")
+        with open(config_path, "w") as f:
+            f.write(f"[addressbooks]\n[[tmp]]\npath = {book.path}\n")
+        template = os.path.join(book.path, "contact.yaml")
+        with open(template, "w") as f:
+            f.write("First name: Alex\n")
+        with mock.patch("khard.khard.modify_subcommand") as modify:
+            result = khard.main(["-c", config_path, "edit-file",
+                                 "-i", template, filename])
+        return result, modify
+
+    def test_selects_exact_file(self):
+        with TmpAbook(["contact1.vcf", "contact2.vcf"]) as book:
+            filename = os.path.join(book.path, "contact2.vcf")
+            _, modify = self.run_edit(book, filename)
+            contact, data, open_editor, source = modify.call_args.args
+            self.assertEqual(contact.filename, filename)
+            self.assertEqual(data, "First name: Alex\n")
+            self.assertFalse(open_editor)
+            self.assertFalse(source)
+
+    def test_rejects_file_outside_configured_book(self):
+        with TmpAbook(["contact1.vcf"]) as book, \
+                TmpAbook(["contact1.vcf"]) as other:
+            result, modify = self.run_edit(
+                book, os.path.join(other.path, "contact1.vcf"))
+            modify.assert_not_called()
+            self.assertIn("address book", result)
 
 
 class TestSearchQueryPreparation(unittest.TestCase):

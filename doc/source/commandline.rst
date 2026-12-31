@@ -164,6 +164,14 @@ Use the following to modify the contact after successful creation:
 
    khard edit [-a addr_name] [search terms [search terms ...]]
 
+To select a contact by its exact filename instead of a search term, use
+``edit-file`` with a vCard in a configured address book:
+
+.. code-block:: shell
+
+   khard edit-file ~/.contacts/alex.vcf
+   khard edit-file -i contact.yaml ~/.contacts/alex.vcf
+
 If you want to edit the contact elsewhere, you can export the filled contact template:
 
 .. code-block:: shell

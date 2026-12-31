@@ -289,6 +289,10 @@ def create_parsers() -> tuple[argparse.ArgumentParser,
         parents=[merge_addressbook_parser, merge_search_parser, sort_parser],
         description="merge two contacts",
         help="merge two contacts")
+    file_parser = subparsers.add_parser(
+        "edit-file", parents=[template_input_file_parser],
+        help="edit a vCard file in a configured address book")
+    file_parser.add_argument("filename", help="path to the contact's .vcf file")
     edit_parser = subparsers.add_parser(
         "edit",
         aliases=Actions.get_aliases("edit"),
