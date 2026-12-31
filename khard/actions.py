@@ -17,6 +17,7 @@ class Actions:
         "filename":     ["file"],
         "list":         ["ls"],
         "merge":        [],
+        "edit-file":    [],
         "edit":         ["modify", "ed"],
         "move":         ["mv"],
         "new":          ["add"],
