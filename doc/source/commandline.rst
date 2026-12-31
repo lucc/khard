@@ -182,6 +182,10 @@ or file name:
 
    khard edit -i contact.yaml [-a addr_name] [search terms [search terms ...]]
 
+Khard shows the changed contact and asks before it saves it.  With
+``--assume-yes`` (or ``-y``) it saves the contact without asking, for example
+when it is called from a script or another program.
+
 If you want to merge contacts use the following to select a first and then a
 second contact:
 

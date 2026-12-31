@@ -177,6 +177,7 @@ case $state in
         options+=(
           $default_addressbook_options $template_file_input_options $default_search_options $sort_options
 	  '--format=[file format to use when editing]:format:(yaml vcard)'
+          '(-y --assume-yes)'{-y,--assume-yes}'[Save the data from stdin or the input file without confirmation]'
         );;
       merge)
         options+=(
