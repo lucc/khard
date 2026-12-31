@@ -31,7 +31,8 @@ config: Config
 ExitStatus = str | int | None
 
 
-def version_check(contact: Contact, description: str) -> bool:
+def version_check(contact: Contact, description: str,
+                  assume_yes: bool = False) -> bool:
     if contact.version not in config.supported_vcard_versions:
         print("Warning:\nThe {} is based on vcard version {} but khard only "
               "supports the modification of vcards with version 3.0 and 4.0.\n"
@@ -39,7 +40,7 @@ def version_check(contact: Contact, description: str) -> bool:
               "{} but beware: This could corrupt the contact file or cause "
               "data loss.".format(description, contact.version,
                                   config.preferred_vcard_version))
-        if not confirm("Do you want to proceed anyway?"):
+        if not assume_yes and not confirm("Do you want to proceed anyway?"):
             print("Canceled")
             return False
     return True
@@ -923,7 +924,8 @@ def list_subcommand(vcard_list: list[Contact], parsable: bool,
 
 def modify_subcommand(selected_vcard: Contact,
                       input_from_stdin_or_file: str, open_editor: bool,
-                      source: bool = False) -> ExitStatus:
+                      source: bool = False,
+                      assume_yes: bool = False) -> ExitStatus:
     """Modify a contact in an external editor.
 
     :param selected_vcard: the contact to modify
@@ -933,13 +935,14 @@ def modify_subcommand(selected_vcard: Contact,
     :param open_editor: whether to open the new contact in the editor after
         creation
     :param source: edit the source file or a yaml version?
+    :param assume_yes: write the changes without asking for confirmation
     """
     if source:
         editor = interactive.Editor(config.editor, config.merge_editor)
         editor.edit_files(selected_vcard.filename)
         return None
     # show warning, if vCard version of selected contact is not 3.0 or 4.0
-    if not version_check(selected_vcard, "selected contact"):
+    if not version_check(selected_vcard, "selected contact", assume_yes):
         return None
     # if there is some data in stdin
     if input_from_stdin_or_file:
@@ -954,7 +957,7 @@ def modify_subcommand(selected_vcard: Contact,
             print("Nothing changed\n\n{}".format(new_contact.pretty()))
         else:
             print("Modification\n\n{}\n".format(new_contact.pretty()))
-            if confirm("Do you want to proceed?"):
+            if assume_yes or confirm("Do you want to proceed?"):
                 new_contact.write_to_file(overwrite=True)
                 if open_editor:
                     modify_existing_contact(new_contact)
@@ -1207,7 +1210,8 @@ def main(argv: list[str] = sys.argv[1:]) -> ExitStatus:
                         sys.stdout.write(output)
                 elif args.action == "edit":
                     return modify_subcommand(selected_vcard, input_from_stdin_or_file,
-                                      args.open_editor, args.format == 'vcard')
+                                      args.open_editor, args.format == 'vcard',
+                                      args.assume_yes)
                 elif args.action == "remove":
                     remove_subcommand(selected_vcard, args.force)
             elif args.action == "merge":

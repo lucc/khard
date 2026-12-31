@@ -299,6 +299,9 @@ def create_parsers() -> tuple[argparse.ArgumentParser,
     edit_parser.add_argument(
         "--format", choices=("yaml", "vcard"), default="yaml",
         help="specify the file format to use when editing")
+    edit_parser.add_argument(
+        "-y", "--assume-yes", action="store_true",
+        help="Save the data from stdin or the input file without confirmation")
     subparsers.add_parser(
         "copy",
         aliases=Actions.get_aliases("copy"),

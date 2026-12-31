@@ -401,6 +401,36 @@ class FileSystemCommands(unittest.TestCase):
         new = len(list(self.abook1.glob('*.vcf')))
         self.assertEqual(new, old + 1)
 
+    def _edit(self, *options):
+        """Rename the contact with data from a file, answering no to any
+        question."""
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as data:
+            data.write("First name: Renamed")
+            data.flush()
+            with mock.patch('khard.khard.confirm',
+                            return_value=False) as confirm:
+                run_main('edit', '-a', 'abook1', '-i', data.name, *options,
+                         'testuid1')
+        return confirm
+
+    def test_edit_with_data_asks_for_confirmation(self):
+        before = self.contact.read_text()
+        self._edit().assert_called_once()
+        self.assertEqual(self.contact.read_text(), before)
+
+    def test_edit_with_data_and_assume_yes_does_not_ask(self):
+        for option in ('-y', '--assume-yes'):
+            with self.subTest(option=option):
+                self.setUp()
+                self._edit(option).assert_not_called()
+                self.assertIn("Renamed", self.contact.read_text())
+
+    def test_assume_yes_accepts_the_conversion_of_an_old_vcard(self):
+        self.contact.write_text(
+            self.contact.read_text().replace("VERSION:3.0", "VERSION:2.1"))
+        self._edit('-y').assert_not_called()
+        self.assertIn("Renamed", self.contact.read_text())
+
 
 class ShowCommands(unittest.TestCase):
 
