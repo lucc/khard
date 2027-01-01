@@ -1,6 +1,7 @@
 """Tests for the contacts.YAMLEditable class"""
 
 import unittest
+from datetime import datetime
 
 from ruamel.yaml import YAML
 
@@ -112,6 +113,28 @@ Private       :
         contact = TestYAMLEditable(version="4.0", kind="org")
         yaml = contact.to_yaml()
         self.assertIn("Kind: org", yaml)
+
+    def test_text_dates_can_be_read_back(self):
+        for text in ("circa 1800", "before: 1800", "2000-01-01",
+                     "context=home", "spring\nor summer"):
+            with self.subTest(text=text):
+                contact = TestYAMLEditable(version="4.0")
+                contact._add_name("", "Example", "", "", "")
+                contact.birthday = text
+                contact.anniversary = text
+                yaml_dump = contact.to_yaml()
+                contact.update(yaml_dump)
+                self.assertEqual(contact.birthday, text)
+                self.assertEqual(contact.anniversary, text)
+
+    def test_text_dates_have_no_marker_in_version_3(self):
+        contact = TestYAMLEditable(version="3.0")
+        contact._add_name("", "Example", "", "", "")
+        bday = contact.vcard.add("bday")
+        bday.value = "2000-01-01"
+        bday.params["VALUE"] = ["text"]
+        contact.update(contact.to_yaml())
+        self.assertEqual(contact.birthday, datetime(2000, 1, 1))
 
 
 class ExceptionHandling(unittest.TestCase):

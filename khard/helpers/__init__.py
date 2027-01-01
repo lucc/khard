@@ -191,8 +191,9 @@ def yaml_anniversary(anniversary: str | datetime | None,
 
         return anniversary.strftime("%F")
 
-    # default case: anniversary is a string
-    return anniversary
+    # default case: anniversary is a free text string, which needs the marker
+    # from the template to be read back.  Version 3.0 has no free text.
+    return f"text= {anniversary}" if version == "4.0" else anniversary
 
 
 def convert_to_yaml(name: str, value: None | str | list, indentation: int,

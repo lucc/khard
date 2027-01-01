@@ -1114,10 +1114,9 @@ class YAMLEditable(VCardWrapper):
             return
         if not isinstance(new, str):
             raise ValueError(f"{key} must be a string object.")
-        if re.match(r"^text[\s]*=.*$", new):
+        if re.match(r"text\s*=", new):
             if self.version == "4.0":
-                v1 = ', '.join(x.strip() for x in re.split(r"text[\s]*=", new)
-                               if x.strip())
+                v1 = new.split("=", 1)[1].strip()
                 if v1:
                     setattr(self, target, v1)
                 return
