@@ -306,7 +306,8 @@ class VCardWrapper:
         """
         self._delete_vcard_object("REV")
         rev = self.vcard.add('rev')
-        rev.value = datetime.datetime.now().strftime("%Y%m%dT%H%M%SZ")
+        now = datetime.datetime.now(datetime.timezone.utc)
+        rev.value = now.strftime("%Y%m%dT%H%M%SZ")
 
     @property
     def birthday(self) -> Date | None:
