@@ -1512,6 +1512,9 @@ class Contact(YAMLEditable):
         """
         with open(filename, "r") as file:
             contents = file.read()
+        # Some tools write a UTF-8 byte order mark, which would otherwise end
+        # up in front of "BEGIN:VCARD" and break parsing.
+        contents = contents.removeprefix("\ufeff")
         if query.match(contents):
             try:
                 vcard = vobject.readOne(contents)
