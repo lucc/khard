@@ -3,7 +3,10 @@
 
 import contextlib
 import datetime
+import os
+import time
 import unittest
+from unittest import mock
 
 import vobject
 
@@ -432,6 +435,19 @@ class TypedProperties(unittest.TestCase):
 
 
 class OtherProperties(unittest.TestCase):
+
+    @unittest.skipUnless(hasattr(time, "tzset"), "needs time.tzset")
+    def test_revision_is_stored_in_utc(self):
+        wrapper = TestVCardWrapper()
+        self.addCleanup(time.tzset)
+        # POSIX notation for a local time five hours behind UTC
+        with mock.patch.dict(os.environ, {"TZ": "XXX+5"}):
+            time.tzset()
+            before = datetime.datetime.now(datetime.timezone.utc)
+            wrapper._update_revision()
+        revision = datetime.datetime.strptime(
+            wrapper.get_first("rev") or "", "%Y%m%dT%H%M%S%z")
+        self.assertLess(abs(revision - before), datetime.timedelta(minutes=1))
 
     def test_setting_and_getting_organisations(self):
         # also test that organisations are returned in sorted order
