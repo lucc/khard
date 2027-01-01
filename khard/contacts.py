@@ -211,7 +211,7 @@ class VCardWrapper:
                     standard_types.append(type)
                 elif type.lower() == "pref":
                     pref += 1
-                elif re.match(r"^pref=\d{1,2}$", type.lower()):
+                elif re.match(r"^pref=(\d{1,2}|100)$", type.lower()):
                     pref += int(type.split("=")[1])
                 else:
                     if type.lower().startswith("x-"):
@@ -744,7 +744,7 @@ class VCardWrapper:
                 convert_to_vcard("phone number", number, str))
             phone_obj.params['VALUE'] = ["uri"]
             if pref > 0:
-                phone_obj.params['PREF'] = str(pref)
+                phone_obj.params['PREF'] = [str(pref)]
         else:
             phone_obj.value = convert_to_vcard("phone number", number, str)
             if pref > 0:
@@ -798,7 +798,7 @@ class VCardWrapper:
         email_obj.value = convert_to_vcard("email address", address, str)
         if self.version == "4.0":
             if pref > 0:
-                email_obj.params['PREF'] = str(pref)
+                email_obj.params['PREF'] = [str(pref)]
         else:
             if pref > 0:
                 standard_types.append("pref")
@@ -855,7 +855,7 @@ class VCardWrapper:
             handle = convert_to_vcard("impp handle", handle, str)
             impp_obj.value = f"{type}:{handle}"
             if pref > 0:
-                impp_obj.params['PREF'] = str(pref)
+                impp_obj.params['PREF'] = [str(pref)]
 
     @property
     def post_addresses(self) -> dict[str, list[PostAddress]]:
@@ -947,7 +947,7 @@ class VCardWrapper:
             country=convert_to_vcard("country", country, None))
         if self.version == "4.0":
             if pref > 0:
-                adr_obj.params['PREF'] = str(pref)
+                adr_obj.params['PREF'] = [str(pref)]
         else:
             if pref > 0:
                 standard_types.append("pref")

@@ -424,6 +424,28 @@ class TypedProperties(unittest.TestCase):
         line = self._find_line("EMAIL", vcard.vcard.serialize())
         self.assertEqual(line, ["EMAIL;PREF=1:test@example.com"])
 
+    def test_pref_values_are_kept_for_v4_vcards(self):
+        for pref in ("2", "10", "100"):
+            with self.subTest(pref=pref):
+                wrapper = TestVCardWrapper(version="4.0")
+                type = f"home, pref={pref}"
+                wrapper._add_phone_number(type, "0123456789")
+                wrapper.add_email(type, "test@example.com")
+                wrapper._add_impp(f"xmpp, pref={pref}", "test@example.com")
+                wrapper._add_post_address(type, *["x"] * 7)
+                vcard = wrapper.vcard.serialize()
+                self.assertEqual(
+                    self._find_line("PREF", vcard),
+                    [f"ADR;PREF={pref};TYPE=home:x;x;x;x;x;x;x",
+                     f"EMAIL;PREF={pref};TYPE=home:test@example.com",
+                     f"IMPP;PREF={pref}:xmpp:test@example.com",
+                     f"TEL;PREF={pref};TYPE=home;VALUE=uri:tel:0123456789"])
+                # the same values must be read back from the vcard
+                self.assertEqual(list(wrapper.phone_numbers), [type])
+                self.assertEqual(list(wrapper.emails), [type])
+                self.assertEqual(list(wrapper.impps), [f"xmpp, pref={pref}"])
+                self.assertEqual(list(wrapper.post_addresses), [type])
+
     @staticmethod
     def _find_line(pattern: str, lines: str | list[str]) -> list[str]:
         if isinstance(lines, str):
