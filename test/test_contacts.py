@@ -27,6 +27,25 @@ class ContactFormatDateObject(unittest.TestCase):
             actual = Contact._format_date_object(d, False)
         self.assertEqual(actual, "2018-02-13T00:38:31+02:00")
 
+    def test_format_date_object_with_negative_utc_offset(self):
+        d = datetime.datetime(2018, 2, 13, 0, 38, 31)
+        with mock.patch("time.timezone", 18000):
+            actual = Contact._format_date_object(d, False)
+        self.assertEqual(actual, "2018-02-13T00:38:31-05:00")
+
+    def test_format_date_object_with_partial_hour_utc_offset(self):
+        d = datetime.datetime(2018, 2, 13, 0, 38, 31)
+        with mock.patch("time.timezone", -19800):
+            actual = Contact._format_date_object(d, False)
+        self.assertEqual(actual, "2018-02-13T00:38:31+05:30")
+
+    def test_format_date_object_keeps_the_utc_offset_of_the_date(self):
+        tz = datetime.timezone(datetime.timedelta(hours=9))
+        d = datetime.datetime(2018, 2, 13, 0, 38, 31, tzinfo=tz)
+        with mock.patch("time.timezone", 18000):
+            actual = Contact._format_date_object(d, False)
+        self.assertEqual(actual, "2018-02-13T00:38:31+09:00")
+
     def test_format_date_object_with_date_1900(self):
         d = datetime.datetime(1900, 2, 13)
         actual = Contact._format_date_object(d, False)

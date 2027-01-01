@@ -1035,8 +1035,11 @@ class YAMLEditable(VCardWrapper):
                                or date.second != 0):
             if localize:
                 return date.strftime(locale.nl_langinfo(locale.D_T_FMT))
-            utc_offset = -time.timezone / 60 / 60
-            return date.strftime("%FT%T+{:02}:00".format(int(utc_offset)))
+            if date.tzinfo is None:
+                # without an offset of its own the date is in local time
+                offset = datetime.timedelta(seconds=-time.timezone)
+                date = date.replace(tzinfo=datetime.timezone(offset))
+            return date.isoformat()
         if localize:
             return date.strftime(locale.nl_langinfo(locale.D_FMT))
         return date.strftime("%F")
